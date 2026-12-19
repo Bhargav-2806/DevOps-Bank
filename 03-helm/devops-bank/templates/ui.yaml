@@ -15,7 +15,9 @@ metadata:
     app: netbanking-ui
     {{- include "bank.labels" . | nindent 4 }}
 spec:
-  replicas: {{ .Values.ui.replicas }}
+  {{- if not .Values.hpa.enabled }}
+  replicas: {{ .Values.ui.replicas }}   # with an HPA the HPA owns replicas (setting it here causes server-side-apply conflicts)
+  {{- end }}
   selector:
     matchLabels: { app: netbanking-ui }
   template:
