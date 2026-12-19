@@ -14,6 +14,8 @@ ui:
 api:
   replicas: 1
   image: { repository: devops-bank/accounts-api, tag: "1.0.0", pullPolicy: IfNotPresent }
+  dbHost: postgres                # ConfigMap DB_HOST (scenario knob)
+  dbSecretName: ""                 # empty = use top-level dbSecretName (lets the API use a different Secret than Postgres)
   startupDelaySeconds: 0          # scenario knob: slow JVM start
   resources:
     requests: { cpu: 100m, memory: 256Mi }

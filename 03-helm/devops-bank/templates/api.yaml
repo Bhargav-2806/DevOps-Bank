@@ -31,7 +31,7 @@ spec:
           envFrom: [{ configMapRef: { name: accounts-api-config } }]
           env:
             - name: DB_PASSWORD
-              valueFrom: { secretKeyRef: { name: {{ .Values.dbSecretName }}, key: password } }
+              valueFrom: { secretKeyRef: { name: {{ .Values.api.dbSecretName | default .Values.dbSecretName }}, key: password } }
           # startupProbe gives a slow JVM up to 5s x 30 = 150s before liveness starts judging it
           startupProbe:   { httpGet: { path: /actuator/health/liveness,  port: http }, periodSeconds: 5, failureThreshold: 30 }
           livenessProbe:  { httpGet: { path: /actuator/health/liveness,  port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
