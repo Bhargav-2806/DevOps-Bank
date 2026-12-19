@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: netbanking-ui-html
+  labels: {{- include "bank.labels" . | nindent 4 }}
+data:
+  index.html: |-
+{{ .Files.Get "files/index.html" | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: netbanking-ui
+  labels:
+    app: netbanking-ui
+    {{- include "bank.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.ui.replicas }}
+  selector:
+    matchLabels: { app: netbanking-ui }
+  template:
+    metadata:
+      labels: { app: netbanking-ui }
+      annotations:
+        checksum/html: {{ .Files.Get "files/index.html" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile: { type: RuntimeDefault }
+      {{- include "bank.spread" (dict "root" . "app" "netbanking-ui") | nindent 6 }}
+      containers:
+        - name: nginx
+          image: "{{ .Values.ui.image.repository }}:{{ .Values.ui.image.tag }}"
+          imagePullPolicy: {{ .Values.ui.image.pullPolicy }}
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /, port: http }, periodSeconds: 5 }
+          livenessProbe:  { httpGet: { path: /, port: http }, periodSeconds: 10, failureThreshold: 3 }
+          resources: {{- toYaml .Values.ui.resources | nindent 12 }}
+          securityContext: {{- include "bank.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: html, mountPath: /usr/share/nginx/html/index.html, subPath: index.html, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: html
+          configMap: { name: netbanking-ui-html }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: netbanking-ui
+  labels: { app: netbanking-ui }
+spec:
+  type: ClusterIP
+  selector: { app: netbanking-ui }
+  ports: [{ name: http, port: 8080, targetPort: http }]

@@ -1,0 +1,39 @@
+# Defaults. Environment differences live in values-prod.yaml / values-qa.yaml (qa is reference only, never deployed).
+appEnv: local
+
+# Name of a Secret created OUTSIDE Helm (kubectl / Secrets Manager). Must have key: password
+dbSecretName: bank-db
+
+ui:
+  replicas: 1
+  image: { repository: nginxinc/nginx-unprivileged, tag: alpine, pullPolicy: IfNotPresent }
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits:   { memory: 64Mi }
+
+api:
+  replicas: 1
+  image: { repository: devops-bank/accounts-api, tag: "1.0.0", pullPolicy: IfNotPresent }
+  startupDelaySeconds: 0          # scenario knob: slow JVM start
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { memory: 384Mi }
+
+postgres:
+  image: { repository: postgres, tag: 16-alpine, pullPolicy: IfNotPresent }
+  db: bankdb
+  user: bankuser
+  storage: 1Gi
+  storageClassName: ""            # "" = cluster default (KIND local-path; EKS gp3 via EBS CSI). Prod DB would be RDS.
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits:   { memory: 256Mi }
+
+ingress:
+  className: nginx
+  host: ""                        # empty = match any host (http://localhost)
+
+hpa:    { enabled: false, minReplicas: 2, maxReplicas: 4, cpuUtilization: 70 }
+pdb:    { enabled: false }
+spread: { enabled: false }        # topologySpreadConstraints across nodes
+networkPolicy: { enabled: false }

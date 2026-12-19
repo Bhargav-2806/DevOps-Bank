@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: accounts-api-config
+  labels: {{- include "bank.labels" . | nindent 4 }}
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: {{ .Values.postgres.db | quote }}
+  DB_USER: {{ .Values.postgres.user | quote }}
+  APP_VERSION: {{ .Values.api.image.tag | quote }}
+  APP_ENV: {{ .Values.appEnv | quote }}
+  STARTUP_DELAY_SECONDS: {{ .Values.api.startupDelaySeconds | quote }}
+  # Postgres loads schema+seed once (initdb). Letting both API pods run data.sql can duplicate rows.
+  SPRING_SQL_INIT_MODE: never

@@ -1,0 +1,8 @@
+# Needed for HPA and `kubectl top`. KIND kubelets use self-signed certs, so skip verification (KIND only).
+# EKS: remove the args, metrics-server works out of the box (or use CloudWatch Container Insights).
+args:
+  - --kubelet-insecure-tls
+  - --kubelet-preferred-address-types=InternalIP
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits:   { memory: 128Mi }

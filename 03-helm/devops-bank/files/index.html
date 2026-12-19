@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevOps-BANK NetBanking</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f4f6fa; color: #1b2430; }
+  header { background: #0b3d91; color: #fff; padding: 16px 24px; font-size: 20px; font-weight: 600; }
+  main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e6e9ef; }
+  td.amt { text-align: right; font-variant-numeric: tabular-nums; }
+  .ok { color: #137333; } .err { color: #b3261e; font-weight: 600; }
+  code { background: #eef1f6; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>DevOps-BANK &middot; NetBanking</header>
+<main>
+  <div class="card">
+    <div>Backend: <span id="status">checking...</span></div>
+    <div>Served by pod: <code id="pod">-</code> &middot; version <code id="version">-</code> &middot; env <code id="env">-</code></div>
+  </div>
+  <div class="card">
+    <h3>Accounts</h3>
+    <table>
+      <thead><tr><th>#</th><th>Holder</th><th>Type</th><th style="text-align:right">Balance (INR)</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</main>
+<script>
+  // The Ingress routes /api/* to accounts-api, so the page uses relative URLs.
+  const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2 });
+  async function load() {
+    const status = document.getElementById('status');
+    try {
+      const info = await (await fetch('/api/info')).json();
+      document.getElementById('pod').textContent = info.pod;
+      document.getElementById('version').textContent = info.version;
+      document.getElementById('env').textContent = info.environment;
+      const res = await fetch('/api/accounts');
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' from /api/accounts');
+      const rows = await res.json();
+      document.getElementById('rows').innerHTML = rows.map(r =>
+        `<tr><td>${r.id}</td><td>${r.holder}</td><td>${r.account_type}</td><td class="amt">${inr.format(r.balance)}</td></tr>`).join('');
+      status.textContent = 'UP'; status.className = 'ok';
+    } catch (e) {
+      status.textContent = 'DOWN (' + e.message + ')'; status.className = 'err';
+      document.getElementById('rows').innerHTML = '<tr><td colspan="4" class="err">Backend unavailable</td></tr>';
+    }
+  }
+  load();
+  setInterval(load, 5000); // refresh every 5s so you can watch incidents and recovery live
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+appEnv: prod
+ui:  { replicas: 2 }
+api: { replicas: 2 }
+hpa:    { enabled: true, minReplicas: 2, maxReplicas: 4, cpuUtilization: 70 }
+pdb:    { enabled: true }
+spread: { enabled: true }
+networkPolicy: { enabled: true }
+# F5 NGINX IC rejects an Ingress rule without a host ("spec.rules[0].host: Required value").
+# Locally the host is "localhost". On EKS: the bank's real DNS name, e.g. netbanking.hdfc.example.
+ingress: { host: localhost }

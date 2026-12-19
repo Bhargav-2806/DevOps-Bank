@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounts-api
+  labels:
+    app: accounts-api
+    {{- include "bank.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels: { app: accounts-api }
+  template:
+    metadata:
+      labels: { app: accounts-api }
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/api-config.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      {{- include "bank.spread" (dict "root" . "app" "accounts-api") | nindent 6 }}
+      containers:
+        - name: api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          ports: [{ name: http, containerPort: 8080 }]
+          envFrom: [{ configMapRef: { name: accounts-api-config } }]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.dbSecretName }}, key: password } }
+          # startupProbe gives a slow JVM up to 5s x 30 = 150s before liveness starts judging it
+          startupProbe:   { httpGet: { path: /actuator/health/liveness,  port: http }, periodSeconds: 5, failureThreshold: 30 }
+          livenessProbe:  { httpGet: { path: /actuator/health/liveness,  port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext: {{- include "bank.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: accounts-api
+  labels: { app: accounts-api }
+spec:
+  type: ClusterIP
+  selector: { app: accounts-api }
+  ports: [{ name: http, port: 8080, targetPort: http }]

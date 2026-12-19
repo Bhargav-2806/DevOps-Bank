@@ -1,0 +1,25 @@
+# F5 NGINX Ingress Controller (OSS, Apache 2.0) on bank-prod (KIND)
+# Chart nginx-stable/nginx-ingress 2.9.2 = controller 5.8.2
+# EKS: remove hostPort/nodeSelector/tolerations, set service.type=LoadBalancer with NLB annotations.
+controller:
+  replicaCount: 1
+  nginxplus: false                 # OSS image, no licence
+  ingressClass:
+    name: nginx
+    create: true
+    setAsDefaultIngress: true
+  hostPort:                        # Mac localhost:80/443 -> KIND node -> this pod (see kind extraPortMappings)
+    enable: true
+  nodeSelector:
+    ingress-ready: "true"          # control-plane node, the one KIND maps ports on
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  service:
+    type: ClusterIP                # no NodePort, no LoadBalancer
+    externalTrafficPolicy: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { memory: 256Mi }
+  enableSnippets: false            # security: no raw nginx config in Ingress objects

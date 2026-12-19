@@ -1,0 +1,14 @@
+# REFERENCE ONLY. Never deployed (we run a single cluster: bank-prod). Shows how QA differs from Prod:
+# 1 replica, no HPA/PDB/spread, smaller limits, relaxed network policy, different env label.
+appEnv: qa
+ui:  { replicas: 1 }
+api:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits:   { memory: 320Mi }
+hpa:    { enabled: false }
+pdb:    { enabled: false }
+spread: { enabled: false }
+networkPolicy: { enabled: false }
+ingress: { host: qa.bank.example.com }
