@@ -16,6 +16,8 @@ topologySpreadConstraints:
   - maxSkew: 1
     topologyKey: kubernetes.io/hostname
     whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor            # the tainted control-plane must NOT count as an empty domain, or rollouts hang
+    matchLabelKeys: [pod-template-hash] # spread each ReplicaSet on its own during a rolling update
     labelSelector:
       matchLabels: { app: {{ .app }} }
 {{- end }}
