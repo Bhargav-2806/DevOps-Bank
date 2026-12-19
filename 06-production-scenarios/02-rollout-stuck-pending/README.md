@@ -9,10 +9,13 @@ This was a **real bug found in this lab** while testing scenario 01 (the chart h
 Nothing at first: old pods kept serving. But the deploy never finished: `helm upgrade --wait` timed out ("Updated: 1/2") and `--atomic` rolled the release back after 90 s. The new pod sat in `Pending` forever.
 
 ## 2. How to break it
-The chart (before the fix) had `topologySpreadConstraints` with `maxSkew: 1`, `whenUnsatisfiable: DoNotSchedule`, key `kubernetes.io/hostname`. Any change to the pod template triggers it:
+The chart (before the fix, commit `bfe7ac4`) had `topologySpreadConstraints` with `maxSkew: 1`, `whenUnsatisfiable: DoNotSchedule`, key `kubernetes.io/hostname`. Any change to the pod template triggers it. To reproduce today, remove the two lines `nodeTaintsPolicy` and `matchLabelKeys` from `templates/_helpers.tpl`, then:
 ```bash
-helm upgrade devops-bank devops-bank -n bank -f devops-bank/values-prod.yaml --set api.startupDelaySeconds=1 --atomic --wait --timeout 90s
+# this is the exact command that exposed it in the lab (pod template changed by the memory values)
+helm upgrade devops-bank devops-bank -n bank -f devops-bank/values-prod.yaml \
+  --set api.resources.limits.memory=128Mi --set api.resources.requests.memory=128Mi --atomic --wait --timeout 90s
 ```
+Observed: new pod `Pending`, release `failed`, then `Rollback to 5` (see `helm history`).
 
 ## 3. Investigate
 ```bash
