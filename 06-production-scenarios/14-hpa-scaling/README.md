@@ -53,3 +53,4 @@ B: set CPU requests on the container (and confirm `kubectl top pods` works). Oth
 - **Scale-down?** Stabilization window 300 s to avoid flapping.
 - **HPA + restarts?** After a restart the JVM start CPU burst can trigger a scale-out (seen in scenario 03).
 - **Cluster full?** HPA adds pods that stay Pending (scenario 06); node autoscaler must react.
+- **More HPA production cases** (metrics-server down, flapping, maxReplicas hit, scaling lag, DB connection exhaustion)? See [scenario 23](../23-hpa-production-scenarios).

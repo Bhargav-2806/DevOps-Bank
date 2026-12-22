@@ -1,0 +1,24 @@
+# ILLUSTRATIVE: the ALB option (instead of NLB + F5 NGINX IC). The AWS Load Balancer Controller turns this Ingress into an ALB.
+# Trade-off: ALB gives WAF + OIDC auth + path routing natively, but routing/tuning is limited to ALB features, no nginx.org/* annotations.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: devops-bank-alb
+  namespace: bank
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip                         # pod IPs, not NodePorts (the chart has NO NodePort)
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:111122223333:certificate/REPLACE-ME
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness   # per target group, must return 200
+    alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:ap-south-1:111122223333:regional/webacl/bank-waf/REPLACE-ME
+    alb.ingress.kubernetes.io/load-balancer-attributes: deletion_protection.enabled=true,access_logs.s3.enabled=true,access_logs.s3.bucket=bank-alb-logs
+spec:
+  ingressClassName: alb
+  rules:
+    - host: netbanking.hdfc.example
+      http:
+        paths:
+          - { path: /api, pathType: Prefix, backend: { service: { name: accounts-api, port: { name: http } } } }
+          - { path: /,    pathType: Prefix, backend: { service: { name: netbanking-ui, port: { name: http } } } }

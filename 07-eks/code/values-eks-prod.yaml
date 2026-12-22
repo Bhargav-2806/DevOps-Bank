@@ -1,0 +1,18 @@
+# ILLUSTRATIVE Helm overlay for 03-helm/devops-bank on EKS. Use ON TOP of values-prod.yaml:
+#   helm upgrade --install devops-bank 03-helm/devops-bank -n bank -f values-prod.yaml -f 07-eks/code/values-eks-prod.yaml --atomic --wait
+ui:
+  image:
+    repository: 111122223333.dkr.ecr.ap-south-1.amazonaws.com/devops-bank/netbanking-ui   # mirror of nginxinc/nginx-unprivileged in OUR ECR
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+api:
+  image:
+    repository: 111122223333.dkr.ecr.ap-south-1.amazonaws.com/devops-bank/accounts-api
+    tag: "1.0.0"                       # immutable tag; ideally a digest (@sha256:...)
+  dbHost: bank-prod-db.cxxxxxxxx.ap-south-1.rds.amazonaws.com    # RDS PostgreSQL Multi-AZ replaces the Postgres StatefulSet
+postgres:
+  enabled: false                       # chart has no such switch yet: small change in EKS phase (do not deploy StatefulSet on EKS)
+  storageClassName: gp3                # only if you ever keep an in-cluster DB (dev)
+ingress:
+  className: nginx
+  host: netbanking.hdfc.example        # real DNS name; Route 53 alias -> NLB

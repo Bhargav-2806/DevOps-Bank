@@ -1,0 +1,40 @@
+# ILLUSTRATIVE. Karpenter v1 API. Controller itself runs on the small "system" managed node group.
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata: { name: bank-default }
+spec:
+  amiSelectorTerms:
+    - alias: al2023@v20250101          # PIN a version in prod (not @latest): new AMI = rolling nodes, so roll it deliberately
+  role: KarpenterNodeRole-bank-prod    # instance profile role: ECR pull, SSM, CNI policies
+  subnetSelectorTerms:
+    - tags: { karpenter.sh/discovery: bank-prod }
+  securityGroupSelectorTerms:
+    - tags: { karpenter.sh/discovery: bank-prod }
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs: { volumeSize: 50Gi, volumeType: gp3, encrypted: true }
+  metadataOptions: { httpTokens: required, httpPutResponseHopLimit: 1 }   # IMDSv2 only; hop limit 1 stops pods using the node role
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata: { name: bank-default }
+spec:
+  template:
+    spec:
+      nodeClassRef: { group: karpenter.k8s.aws, kind: EC2NodeClass, name: bank-default }
+      requirements:
+        - { key: karpenter.sh/capacity-type, operator: In, values: ["on-demand"] }          # banks: on-demand for prod (Spot only for batch/non-prod)
+        - { key: kubernetes.io/arch, operator: In, values: ["amd64"] }
+        - { key: karpenter.k8s.aws/instance-category, operator: In, values: ["c", "m", "r"] }
+        - { key: karpenter.k8s.aws/instance-generation, operator: Gt, values: ["4"] }
+        - { key: topology.kubernetes.io/zone, operator: In, values: ["ap-south-1a", "ap-south-1b", "ap-south-1c"] }
+      expireAfter: 720h                # rotate nodes every 30 days (patching)
+  limits: { cpu: "200", memory: 800Gi } # safety ceiling: cost + runaway protection
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 5m
+    budgets:
+      - nodes: "10%"                   # never disrupt more than 10% of nodes at once
+      - nodes: "0"                     # no voluntary disruption during business hours (IST)
+        schedule: "30 3 * * mon-fri"   # cron is UTC: 03:30 UTC = 09:00 IST
+        duration: 10h

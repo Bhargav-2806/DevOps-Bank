@@ -27,9 +27,11 @@ Always: `kubectl config use-context kind-bank-prod`, deploy with `03-helm/deploy
 | 19 | [PVC / storage](19-pvc-and-storage) | `volume node affinity conflict`, PVC Pending | draining the DB node = 502 outage until uncordon |
 | 20 | [Eviction (ephemeral storage)](20-eviction-ephemeral-storage) | `Evicted` | pod-level real; node DiskPressure described only (KIND thresholds are 0%) |
 | 21 | [Namespace stuck Terminating](21-namespace-stuck-terminating) | `Terminating` | finalizer on a ConfigMap; removed |
+| 22 | [Expired TLS certificate](22-expired-tls-certificate) | `certificate has expired`, everything else green | lab steps + cert-manager auto-renew, ESO/Vault/ACM, expiry alerts (written, not yet run) |
+| 23 | [HPA in production](23-hpa-production-scenarios) | `<unknown>`, `TooManyReplicas`, flapping, lag, `too many clients` | six HPA failure modes with lab steps (written, not yet run) |
 
 ## Suggested order to practise
-Start with 04, 01, 05, 08, 09 (pod states), then 10, 11, 12, 13 (traffic), 14, 17, 18, 19 (scale and nodes), then 15, 16, 20, 21. Do one at a time, restore prod, check `curl http://localhost/api/accounts`.
+Start with 04, 01, 05, 08, 09 (pod states), then 10, 11, 12, 13 (traffic), 14, 23, 17, 18, 19 (scale and nodes), then 15, 16, 22, 20, 21. Do one at a time, restore prod, check `curl http://localhost/api/accounts`.
 
-## Not done here (needs AWS, see 07-eks later)
+## Not done here (needs AWS): written up in [../07-eks](../07-eks) as theory + illustrative scenarios
 VPC CNI IP exhaustion, IRSA/Pod Identity errors, ALB/NLB target health, EBS CSI/AZ issues, Karpenter, EKS upgrades, access entries.

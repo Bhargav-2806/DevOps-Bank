@@ -1,0 +1,51 @@
+# ILLUSTRATIVE: never run (no AWS access yet). Quickest way to understand what an EKS cluster is made of.
+# Real bank: the same thing in Terraform/OpenTofu (see terraform/main.tf) so it is reviewed, versioned and repeatable.
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: bank-prod
+  region: ap-south-1            # Mumbai: RBI wants customer data in India
+  version: "1.33"               # always check the currently supported EKS versions; example only
+  tags: { env: prod, owner: platform-team, cost-centre: netbanking }
+
+vpc:
+  cidr: 10.20.0.0/16
+  nat: { gateway: HighlyAvailable }      # one NAT per AZ (cost vs AZ failure trade-off)
+  clusterEndpoints:
+    publicAccess: false                  # API server reachable only from inside the VPC / VPN / Direct Connect
+    privateAccess: true
+
+accessConfig:
+  authenticationMode: API                # access entries, no aws-auth ConfigMap
+
+iam:
+  withOIDC: true                         # needed for IRSA
+
+secretsEncryption:
+  keyARN: arn:aws:kms:ap-south-1:111122223333:key/REPLACE-ME   # KMS envelope encryption of Secrets in etcd
+
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["api", "audit", "authenticator", "controllerManager", "scheduler"]   # audit = RBI/auditor ask
+
+addons:
+  - name: vpc-cni
+    configurationValues: '{"enableNetworkPolicy":"true","env":{"ENABLE_PREFIX_DELEGATION":"true","WARM_PREFIX_TARGET":"1"}}'
+  - name: coredns
+  - name: kube-proxy
+  - name: aws-ebs-csi-driver
+    wellKnownPolicies: { ebsCSIController: true }       # creates the IRSA role for the driver
+  - name: eks-pod-identity-agent
+
+managedNodeGroups:                       # small "system" group; workloads go to Karpenter nodes (see karpenter-nodepool.yaml)
+  - name: system
+    instanceType: m6i.large
+    minSize: 3
+    maxSize: 3
+    desiredCapacity: 3                   # one per AZ
+    privateNetworking: true              # nodes in private subnets only
+    volumeSize: 50
+    volumeType: gp3
+    volumeEncrypted: true
+    labels: { role: system }
+    taints: [ { key: CriticalAddonsOnly, value: "true", effect: NoSchedule } ]
